@@ -34,6 +34,10 @@ import {
   resolveHiyoCheckInTimezone,
 } from "~/services/apiService/sub2api/checkin/hiyoCheckInProtocol"
 import {
+  createHundredXlabsCheckInStatusEndpoint,
+  resolveHundredXlabsCheckInTimezone,
+} from "~/services/apiService/sub2api/checkin/hundredXlabsCheckInProtocol"
+import {
   createNexaVlinksCheckInStatusEndpoint,
   resolveNexaVlinksCheckInTimezone,
 } from "~/services/apiService/sub2api/checkin/nexavlinksCheckInProtocol"
@@ -148,7 +152,7 @@ interface AutoCheckinMethodDefinitionBase {
   readonly supportsRouteOverride?: boolean
 }
 
-/** Hiyo can award again; DaiGua/Sidrune/FreeAPI/Xingya duplicate guarantees are unverified. Never queue replays. */
+/** Hiyo can award again; the other listed methods lack verified duplicate guarantees. Never queue replays. */
 export const NON_REPEAT_SAFE_CHECKIN_METHOD_IDS: ReadonlySet<CheckInMethodId> =
   new Set([
     AUTO_CHECKIN_METHOD_IDS.HiyoDailyCheckIn,
@@ -156,6 +160,7 @@ export const NON_REPEAT_SAFE_CHECKIN_METHOD_IDS: ReadonlySet<CheckInMethodId> =
     AUTO_CHECKIN_METHOD_IDS.SidruneDailyCheckIn,
     AUTO_CHECKIN_METHOD_IDS.FreeApiDailyCheckIn,
     AUTO_CHECKIN_METHOD_IDS.XingyaDailyCheckIn,
+    AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn,
   ])
 
 /**
@@ -657,6 +662,28 @@ export const AUTO_CHECKIN_METHOD_DEFINITIONS = {
     feedbackStatusRoutes: (): FeedbackStatusRoutes => [
       {
         path: createBaiApiCheckInStatusEndpoint(resolveBaiApiCheckInTimezone()),
+      },
+    ],
+    legacy: false,
+    newAccountCompatibility: false,
+  },
+  [AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn]: {
+    id: AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn,
+    siteTypes: [SITE_TYPES.SUB2API],
+    // The public CheckInView contract was verified only on this deployment,
+    // 2026-11-26; sibling Sub2API methods use different status and captcha DTOs.
+    origins: ["https://sub.100xlabs.space"],
+    discoveryOrigins: ["https://sub.100xlabs.space"],
+    source: {
+      kind: AUTO_CHECKIN_METHOD_SOURCE_KINDS.ThirdParty,
+      sourceName: "100xLabs",
+    },
+    supportsStatusReadback: true,
+    feedbackStatusRoutes: (): FeedbackStatusRoutes => [
+      {
+        path: createHundredXlabsCheckInStatusEndpoint(
+          resolveHundredXlabsCheckInTimezone(),
+        ),
       },
     ],
     legacy: false,

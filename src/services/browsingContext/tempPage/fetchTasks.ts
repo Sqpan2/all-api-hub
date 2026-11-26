@@ -371,6 +371,11 @@ export async function executeTempWindowTurnstileFetch(
         success: false,
         error: TURNSTILE_TOKEN_UNAVAILABLE_ERROR,
         turnstile,
+        // Distinguish an unfinished challenge from a lost claim reply.
+        transportLifecycle: {
+          upstreamRequestDispatched: false,
+          upstreamResponseReceived: false,
+        },
       })
       trackTempWindowFetchCompleted({
         actionId: PRODUCT_ANALYTICS_ACTION_IDS.RunTempWindowTurnstileFetch,
