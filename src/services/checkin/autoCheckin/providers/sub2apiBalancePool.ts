@@ -4,10 +4,10 @@ import {
 } from "~/constants/checkIn"
 import { TURNSTILE_DEFAULT_WAIT_TIMEOUT_MS } from "~/constants/turnstile"
 import {
-  fetchHundredXlabsDailyCheckInStatus,
-  performHundredXlabsDailyCheckIn,
-} from "~/services/apiService/sub2api/checkin/hundredXlabsCheckIn"
-import { HUNDRED_XLABS_CHECK_IN_ENDPOINT } from "~/services/apiService/sub2api/checkin/hundredXlabsCheckInProtocol"
+  fetchBalancePoolDailyCheckInStatus,
+  performBalancePoolDailyCheckIn,
+} from "~/services/apiService/sub2api/checkin/balancePoolCheckIn"
+import { BALANCE_POOL_CHECK_IN_ENDPOINT } from "~/services/apiService/sub2api/checkin/balancePoolCheckInProtocol"
 import {
   API_ERROR_CODES,
   isTempWindowUnsupportedErrorCode,
@@ -51,18 +51,18 @@ import {
 } from "./sub2apiShared"
 
 /** A missing widget/token is actionable only when the remote fetch did not dispatch. */
-class HundredXlabsVerificationRequiredError extends Error {
+class BalancePoolVerificationRequiredError extends Error {
   /** Keep verification failures separate from retryable authentication failures. */
   constructor() {
-    super("100xLabs check-in requires native page verification")
-    this.name = "HundredXlabsVerificationRequiredError"
+    super("Sub2API balance-pool check-in requires native page verification")
+    this.name = "BalancePoolVerificationRequiredError"
   }
 }
 
 /** Adapt the native status without starting login, renewal, or a claim. */
 async function readStatus(context: AutoCheckinProviderReadContext) {
   return toSub2ApiCheckInStatus(
-    await fetchHundredXlabsDailyCheckInStatus(
+    await fetchBalancePoolDailyCheckInStatus(
       createSub2ApiCheckInReadRequest(context),
     ),
     context.observedAt,
@@ -89,7 +89,7 @@ async function submitWithTurnstile(
     const response = await tempWindowTurnstileFetch({
       originUrl: account.site_url,
       pageUrl: new URL("/check-in", account.site_url).href,
-      fetchUrl: new URL(HUNDRED_XLABS_CHECK_IN_ENDPOINT, account.site_url).href,
+      fetchUrl: new URL(BALANCE_POOL_CHECK_IN_ENDPOINT, account.site_url).href,
       fetchOptions: {
         method: "POST",
         cache: "no-store",
@@ -133,7 +133,7 @@ async function submitWithTurnstile(
       response.turnstile?.status !==
         TEMP_WINDOW_TURNSTILE_STATUSES.TokenObtained
     ) {
-      throw new HundredXlabsVerificationRequiredError()
+      throw new BalancePoolVerificationRequiredError()
     }
     return {
       ok: response.success,
@@ -146,7 +146,8 @@ async function submitWithTurnstile(
   }
 }
 
-export const hundredXlabsProvider: AutoCheckinProvider = {
+/** Share verified free/paid credit claims while the registry owns deployment identities. */
+export const sub2apiBalancePoolProvider: AutoCheckinProvider = {
   requiresAuthoritativeStatusBeforeMutation: true,
   getReadiness: getSub2ApiCheckInReadiness,
   /** Discover only through the verified read-only status route. */
@@ -165,7 +166,7 @@ export const hundredXlabsProvider: AutoCheckinProvider = {
     }
     const siteAccount = account as SiteAccount
     try {
-      const result = await performHundredXlabsDailyCheckIn(
+      const result = await performBalancePoolDailyCheckIn(
         createSub2ApiCheckInMutationRequest(siteAccount, context),
         {
           beforeRecoveredMutation: context.beforeRecoveredMutation,
@@ -173,9 +174,19 @@ export const hundredXlabsProvider: AutoCheckinProvider = {
             submitWithTurnstile(siteAccount, context, request),
         },
       )
+      // The mutation's USD grant remains authoritative if final readback fails.
+      // Preserve its free/paid wallet while completion stays unconfirmed.
+      const awards = readUsdAwards(siteAccount, result.rewardAmount, {
+        operation: BALANCE_POOL_CHECK_IN_ENDPOINT,
+        field: "reward_amount",
+      })?.map((award) => ({
+        ...award,
+        id: `${award.id}:${result.pool}`,
+        scope: { ...award.scope, walletId: result.pool },
+      }))
       // Keep final GET failures outside the mutation's authentication retry loop.
       const observation = await readDayStableCheckInObservation(() =>
-        fetchHundredXlabsDailyCheckInStatus(
+        fetchBalancePoolDailyCheckInStatus(
           createSub2ApiCheckInReadRequest({
             account: siteAccount,
             observedAt: Date.now(),
@@ -183,18 +194,11 @@ export const hundredXlabsProvider: AutoCheckinProvider = {
         ),
       ).catch(() => undefined)
       if (!observation?.observation.checkedInToday) {
-        return createUnconfirmedCheckInResult(siteAccount, { data: result })
+        return {
+          ...createUnconfirmedCheckInResult(siteAccount, { data: result }),
+          awards,
+        }
       }
-      // USD-denominated service credit retains its free/paid pool identity;
-      // unknown scope and expiry stay unknown in the shared award model.
-      const awards = readUsdAwards(siteAccount, result.rewardAmount, {
-        operation: HUNDRED_XLABS_CHECK_IN_ENDPOINT,
-        field: "reward_amount",
-      })?.map((award) => ({
-        ...award,
-        id: `${award.id}:${result.pool}`,
-        scope: { ...award.scope, walletId: result.pool },
-      }))
       return withCheckInConfirmation(
         siteAccount,
         {
@@ -216,7 +220,7 @@ export const hundredXlabsProvider: AutoCheckinProvider = {
         },
       )
     } catch (error) {
-      if (error instanceof HundredXlabsVerificationRequiredError) {
+      if (error instanceof BalancePoolVerificationRequiredError) {
         return {
           status: CHECKIN_RESULT_STATUS.FAILED,
           reasonCode: AUTO_CHECKIN_SKIP_REASON.MANUAL_VERIFICATION_REQUIRED,

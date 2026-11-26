@@ -22,6 +22,10 @@ import {
   resolveBaiApiCheckInTimezone,
 } from "~/services/apiService/sub2api/checkin/baiApiCheckInProtocol"
 import {
+  createBalancePoolCheckInStatusEndpoint,
+  resolveBalancePoolCheckInTimezone,
+} from "~/services/apiService/sub2api/checkin/balancePoolCheckInProtocol"
+import {
   createDaiguaCheckInStatusEndpoint,
   resolveDaiguaCheckInTimezone,
 } from "~/services/apiService/sub2api/checkin/daiguaCheckInProtocol"
@@ -33,10 +37,6 @@ import {
   createHiyoCheckInStatusEndpoint,
   resolveHiyoCheckInTimezone,
 } from "~/services/apiService/sub2api/checkin/hiyoCheckInProtocol"
-import {
-  createHundredXlabsCheckInStatusEndpoint,
-  resolveHundredXlabsCheckInTimezone,
-} from "~/services/apiService/sub2api/checkin/hundredXlabsCheckInProtocol"
 import {
   createNexaVlinksCheckInStatusEndpoint,
   resolveNexaVlinksCheckInTimezone,
@@ -161,6 +161,7 @@ export const NON_REPEAT_SAFE_CHECKIN_METHOD_IDS: ReadonlySet<CheckInMethodId> =
     AUTO_CHECKIN_METHOD_IDS.FreeApiDailyCheckIn,
     AUTO_CHECKIN_METHOD_IDS.XingyaDailyCheckIn,
     AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn,
+    AUTO_CHECKIN_METHOD_IDS.LinxiDailyCheckIn,
   ])
 
 /**
@@ -670,8 +671,8 @@ export const AUTO_CHECKIN_METHOD_DEFINITIONS = {
   [AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn]: {
     id: AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn,
     siteTypes: [SITE_TYPES.SUB2API],
-    // The public CheckInView contract was verified only on this deployment,
-    // 2026-11-26; sibling Sub2API methods use different status and captcha DTOs.
+    // Keep the 100xLabs identity separate from Linxi despite their shared wire
+    // contract; sibling Sub2API methods use different status and captcha DTOs.
     origins: ["https://sub.100xlabs.space"],
     discoveryOrigins: ["https://sub.100xlabs.space"],
     source: {
@@ -681,8 +682,36 @@ export const AUTO_CHECKIN_METHOD_DEFINITIONS = {
     supportsStatusReadback: true,
     feedbackStatusRoutes: (): FeedbackStatusRoutes => [
       {
-        path: createHundredXlabsCheckInStatusEndpoint(
-          resolveHundredXlabsCheckInTimezone(),
+        path: createBalancePoolCheckInStatusEndpoint(
+          resolveBalancePoolCheckInTimezone(),
+        ),
+      },
+    ],
+    legacy: false,
+    newAccountCompatibility: false,
+  },
+  [AUTO_CHECKIN_METHOD_IDS.LinxiDailyCheckIn]: {
+    id: AUTO_CHECKIN_METHOD_IDS.LinxiDailyCheckIn,
+    siteTypes: [SITE_TYPES.SUB2API],
+    // Matching public CheckInView contracts verified on both, 2026-11-26.
+    // These are separate saved origins, not interchangeable account aliases.
+    origins: [
+      "https://k40.shengqainbang.cn",
+      "https://test-sub2api.shengqainbang.cn",
+    ],
+    discoveryOrigins: [
+      "https://k40.shengqainbang.cn",
+      "https://test-sub2api.shengqainbang.cn",
+    ],
+    source: {
+      kind: AUTO_CHECKIN_METHOD_SOURCE_KINDS.ThirdParty,
+      sourceName: "林夕",
+    },
+    supportsStatusReadback: true,
+    feedbackStatusRoutes: (): FeedbackStatusRoutes => [
+      {
+        path: createBalancePoolCheckInStatusEndpoint(
+          resolveBalancePoolCheckInTimezone(),
         ),
       },
     ],

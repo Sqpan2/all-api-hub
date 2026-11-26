@@ -17,7 +17,6 @@ import { emRankProvider } from "./emrank"
 import { freeApiProvider } from "./freeApi"
 import { geniusProgrammerProvider } from "./geniusProgrammer"
 import { hiyoProvider } from "./hiyo"
-import { hundredXlabsProvider } from "./hundredXlabs"
 import { nexavlinksProvider } from "./nexavlinks"
 import { pmApiProvider } from "./pmapi"
 import {
@@ -26,6 +25,7 @@ import {
 } from "./registry"
 import { relayForProvider } from "./relayfor"
 import { sidruneProvider } from "./sidrune"
+import { sub2apiBalancePoolProvider } from "./sub2apiBalancePool"
 import { toolcodeProvider } from "./toolcode"
 import { veloeraProvider } from "./veloera"
 import { wongGongyiProvider } from "./wong"
@@ -54,7 +54,9 @@ const PROVIDER_BY_METHOD_ID = {
   [AUTO_CHECKIN_METHOD_IDS.DaiguaDailyCheckIn]: daiguaProvider,
   [AUTO_CHECKIN_METHOD_IDS.FreeApiDailyCheckIn]: freeApiProvider,
   [AUTO_CHECKIN_METHOD_IDS.NexaVlinksDailyCheckIn]: nexavlinksProvider,
-  [AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn]: hundredXlabsProvider,
+  [AUTO_CHECKIN_METHOD_IDS.HundredXlabsDailyCheckIn]:
+    sub2apiBalancePoolProvider,
+  [AUTO_CHECKIN_METHOD_IDS.LinxiDailyCheckIn]: sub2apiBalancePoolProvider,
   [AUTO_CHECKIN_METHOD_IDS.EmrankDailyCheckIn]: emRankProvider,
   [AUTO_CHECKIN_METHOD_IDS.RelayForDailyCheckIn]: relayForProvider,
   [AUTO_CHECKIN_METHOD_IDS.DayaDailyCheckIn]: dayaProvider,

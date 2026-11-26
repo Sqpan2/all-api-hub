@@ -30,6 +30,7 @@ export const AUTO_CHECKIN_METHOD_IDS = {
   FreeApiDailyCheckIn: "freeapi:daily-checkin",
   NexaVlinksDailyCheckIn: "nexavlinks:daily-checkin",
   HundredXlabsDailyCheckIn: "100xlabs:daily-checkin",
+  LinxiDailyCheckIn: "linxi:daily-checkin",
   EmrankDailyCheckIn: "emrank:daily-checkin",
   RelayForDailyCheckIn: "relayfor:daily-checkin",
   DayaDailyCheckIn: "daya:daily-checkin",

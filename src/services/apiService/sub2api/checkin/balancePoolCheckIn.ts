@@ -1,11 +1,11 @@
 import { executeAuthenticatedSub2ApiRequest } from "~/services/apiService/sub2api/auth/authLifecycle"
-import { createCheckInCodeEnvelopeParser } from "~/services/apiService/sub2api/checkin/codeEnvelope"
 import {
-  createHundredXlabsCheckInStatusEndpoint,
-  HUNDRED_XLABS_CHECK_IN_ENDPOINT,
-  HUNDRED_XLABS_CHECK_IN_STATUS_ENDPOINT,
-  resolveHundredXlabsCheckInTimezone,
-} from "~/services/apiService/sub2api/checkin/hundredXlabsCheckInProtocol"
+  BALANCE_POOL_CHECK_IN_ENDPOINT,
+  BALANCE_POOL_CHECK_IN_STATUS_ENDPOINT,
+  createBalancePoolCheckInStatusEndpoint,
+  resolveBalancePoolCheckInTimezone,
+} from "~/services/apiService/sub2api/checkin/balancePoolCheckInProtocol"
+import { createCheckInCodeEnvelopeParser } from "~/services/apiService/sub2api/checkin/codeEnvelope"
 import {
   executeSub2ApiCheckInWithRecovery,
   SUB2API_CHECK_IN_RECOVERY_REASONS,
@@ -19,10 +19,11 @@ import type {
 } from "~/services/apiTransport/type"
 import { readDayStableCheckInObservation } from "~/services/checkin/statusObservation"
 
-const { parseEnvelopeData, invalidResponse } =
-  createCheckInCodeEnvelopeParser("100xLabs")
+const { parseEnvelopeData, invalidResponse } = createCheckInCodeEnvelopeParser(
+  "Sub2API balance-pool",
+)
 
-interface HundredXlabsCheckInOptions extends Sub2ApiCheckInRecoveryOptions {
+interface BalancePoolCheckInOptions extends Sub2ApiCheckInRecoveryOptions {
   submitWithTurnstile: (
     request: ApiServiceRequest,
   ) => Promise<ApiTransportResponse<unknown>>
@@ -40,7 +41,7 @@ function parseStatus(data: Record<string, unknown>) {
           (typeof data.turnstile_site_key !== "string" ||
             !data.turnstile_site_key.trim()))))
   ) {
-    throw invalidResponse(HUNDRED_XLABS_CHECK_IN_STATUS_ENDPOINT)
+    throw invalidResponse(BALANCE_POOL_CHECK_IN_STATUS_ENDPOINT)
   }
   return {
     enabled: data.enabled,
@@ -50,21 +51,21 @@ function parseStatus(data: Record<string, unknown>) {
 }
 
 /** Discovery and readback never renew credentials or count GETs as mutation dispatch. */
-export async function fetchHundredXlabsDailyCheckInStatus(
+export async function fetchBalancePoolDailyCheckInStatus(
   request: ApiServiceRequest,
 ) {
   return executeAuthenticatedSub2ApiRequest(
     { ...request, observer: undefined },
-    HUNDRED_XLABS_CHECK_IN_STATUS_ENDPOINT,
+    BALANCE_POOL_CHECK_IN_STATUS_ENDPOINT,
     async (authenticatedRequest) => {
       const response = await fetchApiResponse<unknown>(authenticatedRequest, {
-        endpoint: createHundredXlabsCheckInStatusEndpoint(
-          resolveHundredXlabsCheckInTimezone(),
+        endpoint: createBalancePoolCheckInStatusEndpoint(
+          resolveBalancePoolCheckInTimezone(),
         ),
         options: { method: "GET", cache: "no-store" },
       })
       return parseStatus(
-        parseEnvelopeData(response, HUNDRED_XLABS_CHECK_IN_STATUS_ENDPOINT),
+        parseEnvelopeData(response, BALANCE_POOL_CHECK_IN_STATUS_ENDPOINT),
       )
     },
     {
@@ -77,12 +78,12 @@ export async function fetchHundredXlabsDailyCheckInStatus(
 
 /** Keep optional grant facts separate from confirmation by authoritative status readback. */
 function parseMutationResponse(response: ApiTransportResponse<unknown>) {
-  const data = parseEnvelopeData(response, HUNDRED_XLABS_CHECK_IN_ENDPOINT)
+  const data = parseEnvelopeData(response, BALANCE_POOL_CHECK_IN_ENDPOINT)
   if (
     typeof data.already_checked_in !== "boolean" &&
     data.checked_in_today !== true
   ) {
-    throw invalidResponse(HUNDRED_XLABS_CHECK_IN_ENDPOINT)
+    throw invalidResponse(BALANCE_POOL_CHECK_IN_ENDPOINT)
   }
   const pool =
     data.today_pool === "free" || data.today_pool === "paid"
@@ -104,16 +105,16 @@ function parseMutationResponse(response: ApiTransportResponse<unknown>) {
 }
 
 /** Recheck native eligibility after authentication, then submit once through the required channel. */
-export async function performHundredXlabsDailyCheckIn(
+export async function performBalancePoolDailyCheckIn(
   request: ApiServiceRequest,
-  options: HundredXlabsCheckInOptions,
+  options: BalancePoolCheckInOptions,
 ) {
   return executeSub2ApiCheckInWithRecovery(
     request,
-    HUNDRED_XLABS_CHECK_IN_ENDPOINT,
+    BALANCE_POOL_CHECK_IN_ENDPOINT,
     async (authenticatedRequest) => {
       const read = await readDayStableCheckInObservation(() =>
-        fetchHundredXlabsDailyCheckInStatus(authenticatedRequest),
+        fetchBalancePoolDailyCheckInStatus(authenticatedRequest),
       )
       if (!read) {
         throw new Sub2ApiCheckInRecoveryBlockedError(
@@ -146,7 +147,7 @@ export async function performHundredXlabsDailyCheckIn(
       const response = read.observation.turnstileRequired
         ? await options.submitWithTurnstile(authenticatedRequest)
         : await fetchApiResponse<unknown>(authenticatedRequest, {
-            endpoint: HUNDRED_XLABS_CHECK_IN_ENDPOINT,
+            endpoint: BALANCE_POOL_CHECK_IN_ENDPOINT,
             options: {
               method: "POST",
               cache: "no-store",
@@ -155,7 +156,7 @@ export async function performHundredXlabsDailyCheckIn(
           })
       return parseMutationResponse(response)
     },
-    fetchHundredXlabsDailyCheckInStatus,
+    fetchBalancePoolDailyCheckInStatus,
     options,
   )
 }
